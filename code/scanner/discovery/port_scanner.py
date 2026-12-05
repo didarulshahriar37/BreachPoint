@@ -1,8 +1,10 @@
 import nmap
 
-
 def scan_ports(target: str, ports: str = "3000, 8080, 9090"):
     scanner = nmap.PortScanner()
+    
+    # -sT => Scanning TCP connection
+    # -Pn => Skips Host discovery and catches target online
     scanner.scan(hosts=target, ports=ports, arguments=(
         "-sT -Pn -n -T2 "
         "--max-retries 2 "
