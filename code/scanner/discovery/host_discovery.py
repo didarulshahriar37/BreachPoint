@@ -1,4 +1,5 @@
 import nmap
+from scanner.config.settings import SCAN_TIMEOUT
 
 def discover_hosts(target: str):
     scanner = nmap.PortScanner()
@@ -7,7 +8,11 @@ def discover_hosts(target: str):
     # -n: Turns off DNS resolution
     # -T2: Conservative timing
     # --max-retries 1: Limits the retries
-    scanner.scan(hosts=target, arguments="-sn -n -T2 --max-retries 1")
+    scanner.scan(
+        hosts=target,
+        arguments="-sn -n -T2 --max-retries 1",
+        timeout=SCAN_TIMEOUT,
+    )
 
     discovered_hosts = []
     for host in scanner.all_hosts():

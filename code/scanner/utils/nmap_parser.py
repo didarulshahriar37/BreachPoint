@@ -5,7 +5,11 @@ def parse_nmap_xml(xml_data: str):
 
     results = []
     for host in root.findall("host"):
-        address = host.find("address")
+        address = host.find("address[@addrtype='ipv4']")
+        if address is None:
+            address = host.find("address[@addrtype='ipv6']")
+        if address is None:
+            address = host.find("address")
 
         if address is None:
             continue
