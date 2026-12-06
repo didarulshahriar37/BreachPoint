@@ -1,4 +1,3 @@
-
 from scanner.fingerprint.signatures import TECHNOLOGY_SIGNATURES
 
 
