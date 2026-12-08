@@ -1,35 +1,20 @@
-import nmap
-from scanner.config.settings import DEFAULT_PORTS, SCAN_TIMEOUT
+from scanner.config.settings import DEFAULT_PORTS, PORT_SCAN_ARGUMENTS
+from scanner.utils.nmap_runner import run_nmap
+
 
 def scan_ports(target: str, ports: str = DEFAULT_PORTS):
-    scanner = nmap.PortScanner()
-
-    # -sT => Scanning TCP connection
-    # -Pn => Skips Host discovery and treats target as online
-    scanner.scan(
-        hosts=target,
-        ports=ports,
-        arguments=(
-            "-sT -Pn -n -T2 "
-            "--max-retries 2 "
-            "--host-timeout 60s"
-        ),
-        timeout=SCAN_TIMEOUT,
-    )
+    scanner = run_nmap(target, PORT_SCAN_ARGUMENTS, ports=ports)
 
     results = []
     for host in scanner.all_hosts():
         for protocol in scanner[host].all_protocols():
-            port_list = scanner[host][protocol].keys()
-
-            for port in port_list:
+            for port in scanner[host][protocol].keys():
                 service = scanner[host][protocol][port]
-
                 results.append({
                     "host": host,
                     "port": port,
                     "protocol": protocol,
-                    "state": service["state"]
+                    "state": service["state"],
                 })
 
     return results

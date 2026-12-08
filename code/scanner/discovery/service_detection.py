@@ -1,15 +1,9 @@
-import nmap
-from scanner.config.settings import NMAP_ARGUMENTS, SCAN_TIMEOUT
+from scanner.config.settings import SERVICE_DETECTION_ARGUMENTS
+from scanner.utils.nmap_runner import run_nmap
 
 
 def detect_services(target: str, ports: str):
-    scanner = nmap.PortScanner()
-    scanner.scan(
-        hosts=target,
-        ports=ports,
-        arguments=NMAP_ARGUMENTS,
-        timeout=SCAN_TIMEOUT,
-    )
+    scanner = run_nmap(target, SERVICE_DETECTION_ARGUMENTS, ports=ports)
 
     results = []
     for host in scanner.all_hosts():
@@ -27,8 +21,8 @@ def detect_services(target: str, ports: str):
                         "version": service.get("version"),
                         "extra_info": service.get("extrainfo"),
                         "method": service.get("method"),
-                        "confidence": service.get("conf")
+                        "confidence": service.get("conf"),
                     }
                 )
-    
+
     return results

@@ -2,3 +2,5 @@
 tests
 __pycache__
 .pytest_cache
+/docs/0*
+/docs/README.md

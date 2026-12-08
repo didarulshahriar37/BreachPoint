@@ -16,6 +16,10 @@ services:
     build:
       context: ./scanner
     command: ["sleep", "infinity"]
+    working_dir: /app
+    volumes:
+      # Live, read-only view of the project package: no copy step needed
+      - ../scanner:/app/scanner:ro
     networks:
       - breach-lab
     cap_drop:

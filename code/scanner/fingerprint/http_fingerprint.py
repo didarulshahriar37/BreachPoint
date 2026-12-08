@@ -1,7 +1,17 @@
+from html.parser import HTMLParser
+from typing import Optional
 
 import httpx
-import re
-from html.parser import HTMLParser
+
+USER_AGENT = "BreachPoint/0.1"
+TIMEOUT = 8
+MAX_HTML_CHARS = 500_000
+
+# Headers that carry no fingerprinting value or contain session data.
+IGNORED_HEADERS = {
+    "set-cookie", "date", "content-length", "connection", "keep-alive",
+    "transfer-encoding", "content-encoding",
+}
 
 
 class PageParser(HTMLParser):
@@ -11,9 +21,9 @@ class PageParser(HTMLParser):
         self.title = None
         self.inside_title = False
         self.meta = []
+        self.scripts = []
 
     def handle_starttag(self, tag, attrs):
-
         attrs = dict(attrs)
 
         if tag == "title":
@@ -22,19 +32,34 @@ class PageParser(HTMLParser):
         if tag == "meta":
             self.meta.append(attrs)
 
-    def handle_data(self, data):
+        if tag == "script" and attrs.get("src"):
+            self.scripts.append(attrs["src"])
 
+    def handle_data(self, data):
         if self.inside_title:
             self.title = (self.title or "") + data
 
     def handle_endtag(self, tag):
-
         if tag == "title":
             self.inside_title = False
 
 
-def fingerprint_http(url: str):
+def _client() -> httpx.Client:
+    return httpx.Client(
+        timeout=TIMEOUT,
+        follow_redirects=False,
+        verify=True,
+        headers={"User-Agent": USER_AGENT},
+    )
 
+
+def fingerprint_http(url: str) -> dict:
+    """GET one URL and collect passive fingerprinting data.
+
+    Public fields: url, status_code, headers, title, cookies, technologies, error.
+    Working fields used by the detector (not part of the output model):
+    meta (name -> content), scripts (src values), html (first 500k chars).
+    """
     result = {
         "url": url,
         "status_code": None,
@@ -42,70 +67,61 @@ def fingerprint_http(url: str):
         "title": None,
         "technologies": [],
         "cookies": [],
-        "error": None
+        "error": None,
+        "meta": {},
+        "scripts": [],
+        "html": None,
     }
 
     try:
-
-        with httpx.Client(
-            timeout=8,
-            follow_redirects=False,
-            verify=True
-        ) as client:
-
-            response = client.get(
-                url,
-                headers={
-                    "User-Agent": "BreachPoint/0.1"
-                }
-            )
+        with _client() as client:
+            response = client.get(url)
 
         result["status_code"] = response.status_code
 
-        headers = response.headers
-
-        # Collect selected response headers
-        for name in [
-            "server",
-            "x-powered-by",
-            "content-type",
-            "x-generator"
-        ]:
-
-            if name in headers:
-                result["headers"][name] = headers[name]
+        result["headers"] = {
+            name.lower(): value
+            for name, value in response.headers.items()
+            if name.lower() not in IGNORED_HEADERS
+        }
 
         # Collect cookie names, not their values
-        result["cookies"] = [
-            cookie.name
-            for cookie in response.cookies.jar
-        ]
+        result["cookies"] = [cookie.name for cookie in response.cookies.jar]
 
-        # Parse HTML response
-        content_type = headers.get("content-type", "")
-
+        content_type = response.headers.get("content-type", "")
         if "text/html" in content_type.lower():
-
-            # Limit HTML inspection size
-            html = response.text[:500_000]
-
+            html = response.text[:MAX_HTML_CHARS]
             parser = PageParser()
             parser.feed(html)
 
-            result["title"] = parser.title
-
-            # Inspect meta generator
-            for meta in parser.meta:
-
-                if meta.get("name", "").lower() == "generator":
-                    result["technologies"].append({
-                        "name": meta.get("content"),
-                        "source": "meta_generator"
-                    })
+            result["html"] = html
+            result["title"] = parser.title.strip() if parser.title else None
+            result["scripts"] = parser.scripts
+            result["meta"] = {
+                meta["name"].lower(): meta["content"]
+                for meta in parser.meta
+                if meta.get("name") and meta.get("content")
+            }
 
         return result
 
     except httpx.HTTPError as exc:
-
-        result["error"] = str(exc)
+        result["error"] = str(exc) or type(exc).__name__
         return result
+
+
+def fetch_text(url: str, max_bytes: int) -> Optional[str]:
+    """GET a URL and return at most max_bytes of its body as text (None on failure/non-200)."""
+    try:
+        with _client() as client, client.stream("GET", url) as response:
+            if response.status_code != 200:
+                return None
+            chunks, size = [], 0
+            for chunk in response.iter_bytes():
+                chunks.append(chunk)
+                size += len(chunk)
+                if size >= max_bytes:
+                    break
+            return b"".join(chunks)[:max_bytes].decode(response.encoding or "utf-8", "replace")
+    except httpx.HTTPError:
+        return None

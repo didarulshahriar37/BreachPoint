@@ -12,8 +12,15 @@ RUN apt-get update && \
     rm -rf /var/lib/apt/lists/*
 
 # Install Python dependencies
+# The project code is NOT copied in: docker-compose.yml mounts ../scanner
+# read-only at /app/scanner, so edits on the host apply immediately.
 RUN pip install --no-cache-dir \
     httpx \
-    requests
+    requests \
+    python-nmap \
+    "pydantic>=2"
+
+# The code mount is read-only, so don't try to write __pycache__ into it
+ENV PYTHONDONTWRITEBYTECODE=1
 
 CMD ["sleep", "infinity"]
