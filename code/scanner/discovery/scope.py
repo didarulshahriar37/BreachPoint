@@ -45,13 +45,7 @@ def resolve_hostname(hostname: str) -> list[str]:
 
 
 def authorize_target(validated: ValidatedTarget) -> list[str]:
-    """Check that the target lies entirely inside the allowed networks.
 
-    Returns the IP addresses to scan for ip/hostname/url targets, or an empty
-    list for network targets (hosts are found later by discovery). Hostnames
-    are resolved here, and every resolved address must be in scope, so the
-    address that nmap scans is the address that was authorized.
-    """
     networks = load_allowed_networks()
     allowed = ", ".join(str(n) for n in networks)
     hint = f"Allowed: {allowed}. Set {ALLOWED_TARGETS_ENV} to change the scope."

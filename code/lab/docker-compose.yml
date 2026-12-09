@@ -20,6 +20,11 @@ services:
     volumes:
       # Live, read-only view of the project package: no copy step needed
       - ../scanner:/app/scanner:ro
+    # Scanner settings (BREACHPOINT_*); see code/.env.example.
+    # Optional: the lab still starts without code/.env.
+    env_file:
+      - path: ../.env
+        required: false
     networks:
       - breach-lab
     cap_drop:

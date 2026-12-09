@@ -3,8 +3,8 @@ from typing import Optional
 
 import httpx
 
-USER_AGENT = "BreachPoint/0.1"
-TIMEOUT = 8
+from scanner.config.settings import HTTP_TIMEOUT, HTTP_USER_AGENT, HTTP_VERIFY_TLS
+
 MAX_HTML_CHARS = 500_000
 
 # Headers that carry no fingerprinting value or contain session data.
@@ -46,10 +46,10 @@ class PageParser(HTMLParser):
 
 def _client() -> httpx.Client:
     return httpx.Client(
-        timeout=TIMEOUT,
+        timeout=HTTP_TIMEOUT,
         follow_redirects=False,
-        verify=True,
-        headers={"User-Agent": USER_AGENT},
+        verify=HTTP_VERIFY_TLS,
+        headers={"User-Agent": HTTP_USER_AGENT},
     )
 
 

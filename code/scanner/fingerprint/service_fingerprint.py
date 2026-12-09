@@ -49,12 +49,7 @@ def _same_origin_scripts(page_url: str, scripts: list[str]) -> list[str]:
 
 
 def _enrich_versions(technologies: list[dict], fingerprint: dict) -> None:
-    """Find versions for detected technologies that don't have one yet.
 
-    Only technologies that were already detected trigger extra requests:
-    their `scripts` patterns read the page's same-origin JS files, and their
-    `probes` request known version endpoints on the same host and port.
-    """
     page_url = fingerprint["url"]
     missing = [t for t in technologies if not t["version"]]
 
@@ -114,12 +109,7 @@ def fingerprint_service(
     service_name: Optional[str] = None,
     preferred_url: Optional[str] = None,
 ) -> dict:
-    """Fingerprint one open port over HTTP(S).
 
-    Tries the user's URL if it points at this port, otherwise http/https in the
-    most likely order. Returns the first successful fingerprint (with detected
-    technologies), or the first failed attempt (with its error) if none succeeded.
-    """
     urls = [preferred_url] if preferred_url else _candidate_urls(host, port, service_name)
 
     first_failure = None

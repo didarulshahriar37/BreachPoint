@@ -1,29 +1,3 @@
-"""Technology signatures.
-
-Each technology may define:
-
-  category  str            web-application | cms | web-server | web-framework |
-                           js-framework | language | runtime
-  headers   {name: spec}   response header (lower-case name) -> pattern
-  cookies   {name: spec}   cookie name (case-insensitive) -> pattern on the name, or None
-  meta      {name: spec}   <meta name=...> -> pattern on its content
-  title     spec           pattern on <title>
-  html      [spec]         patterns on the raw HTML
-  scripts   [spec]         patterns on same-origin JS files referenced by the page.
-                           Only fetched when the technology was already detected
-                           but has no version yet.
-  probes    [probe]        extra GET requests used only to find a version for an
-                           already-detected technology:
-                           {"path": "/x", "json": "a.b"}  -> value at that JSON key
-                           {"path": "/x", "regex": "..."} -> group 1 of the regex
-  implies   [name]         technologies that must also be present
-
-A spec is either a regex string (weight 100) or a (regex, weight) tuple; None means
-"presence is enough". Regex group 1, when it matches, is the version. Matching is
-case-insensitive. A technology's confidence is the sum of its evidence weights,
-capped at 100.
-"""
-
 VERSION = r"([\d]+(?:\.[\d]+)*)"
 
 TECHNOLOGY_SIGNATURES = {

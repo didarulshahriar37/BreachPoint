@@ -7,7 +7,7 @@ import uuid
 from pathlib import Path
 from typing import Optional
 from urllib.parse import urlparse
-from scanner.config.settings import DEFAULT_PORTS
+from scanner.config.settings import DEFAULT_PORTS, LOADED_ENV_FILE, LOG_LEVEL
 from scanner.discovery.host_discovery import discover_hosts
 from scanner.discovery.port_scanner import scan_ports
 from scanner.discovery.scope import ScopeError, authorize_target
@@ -112,13 +112,7 @@ def _fingerprint_services(
 
 
 def _apply_http_identification(service: ServiceResult) -> None:
-    """Correct nmap's view of a port using a successful HTTP fingerprint.
-
-    - The port answered HTTP, so a non-HTTP service name from nmap (often just a
-      port-number guess, like "ppp" for 3000) is replaced by http/https.
-    - If nmap found no product, the best directly-observed technology becomes the
-      product/version, which is what CVE matching needs.
-    """
+    
     scheme = urlparse(service.http.url).scheme
     if "http" not in (service.service or ""):
         service.nmap_guess = service.service
@@ -359,10 +353,12 @@ def main(argv: Optional[list[str]] = None) -> int:
     args = parser.parse_args(argv)
 
     logging.basicConfig(
-        level=logging.INFO if args.verbose else logging.WARNING,
+        level=min(logging.INFO, getattr(logging, LOG_LEVEL)) if args.verbose else LOG_LEVEL,
         format="%(levelname)s: %(message)s",
         stream=sys.stderr,
     )
+    if LOADED_ENV_FILE:
+        logger.info("Loaded settings from %s", LOADED_ENV_FILE)
 
     if args.xml_file:
         result = load_nmap_xml_report(args.xml_file)
