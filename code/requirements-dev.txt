@@ -1,0 +1,8 @@
+# Development and testing dependencies.
+# Install with: pip install -r requirements-dev.txt
+# (also requires requirements.txt)
+
+-r requirements.txt
+
+pytest>=8.2,<9.0
+pytest-httpx>=0.30,<1.0

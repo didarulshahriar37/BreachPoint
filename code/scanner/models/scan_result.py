@@ -13,6 +13,7 @@ class TechnologyResult(BaseModel):
 
 class HttpFingerprint(BaseModel):
     url: str
+    final_url: Optional[str] = None  # actual URL after redirect chain (None = no redirect)
     status_code: Optional[int] = None
     title: Optional[str] = None
     headers: dict[str, str] = Field(default_factory=dict)
@@ -36,6 +37,9 @@ class ServiceResult(BaseModel):
     # nmap's original service name when HTTP fingerprinting proved it wrong
     # (e.g. "ppp" for port 3000, which is only a port-number guess)
     nmap_guess: Optional[str] = None
+    # CPE strings reported by nmap (e.g. "cpe:/a:apache:http_server:2.4.51").
+    # Used by the AI agent to match against CVE affected-product lists.
+    cpe: list[str] = Field(default_factory=list)
     http: Optional[HttpFingerprint] = None
 
 

@@ -6,6 +6,7 @@ import httpx
 from scanner.config.settings import HTTP_TIMEOUT, HTTP_USER_AGENT, HTTP_VERIFY_TLS
 
 MAX_HTML_CHARS = 500_000
+MAX_REDIRECTS = 5
 
 # Headers that carry no fingerprinting value or contain session data.
 IGNORED_HEADERS = {
@@ -47,7 +48,8 @@ class PageParser(HTMLParser):
 def _client() -> httpx.Client:
     return httpx.Client(
         timeout=HTTP_TIMEOUT,
-        follow_redirects=False,
+        follow_redirects=True,
+        max_redirects=MAX_REDIRECTS,
         verify=HTTP_VERIFY_TLS,
         headers={"User-Agent": HTTP_USER_AGENT},
     )
@@ -56,12 +58,17 @@ def _client() -> httpx.Client:
 def fingerprint_http(url: str) -> dict:
     """GET one URL and collect passive fingerprinting data.
 
-    Public fields: url, status_code, headers, title, cookies, technologies, error.
-    Working fields used by the detector (not part of the output model):
+    Redirects are followed automatically (up to MAX_REDIRECTS).
+    ``final_url`` records where we actually landed; ``url`` keeps the original.
+
+    Public fields: url, final_url, status_code, headers, title, cookies,
+                   technologies, error.
+    Working fields used by the detector (stripped before returning to callers):
     meta (name -> content), scripts (src values), html (first 500k chars).
     """
     result = {
         "url": url,
+        "final_url": url,
         "status_code": None,
         "headers": {},
         "title": None,
@@ -77,6 +84,8 @@ def fingerprint_http(url: str) -> dict:
         with _client() as client:
             response = client.get(url)
 
+        # Record the URL we actually landed on after any redirects.
+        result["final_url"] = str(response.url)
         result["status_code"] = response.status_code
 
         result["headers"] = {
@@ -85,7 +94,7 @@ def fingerprint_http(url: str) -> dict:
             if name.lower() not in IGNORED_HEADERS
         }
 
-        # Collect cookie names, not their values
+        # Collect cookie names, not their values.
         result["cookies"] = [cookie.name for cookie in response.cookies.jar]
 
         content_type = response.headers.get("content-type", "")

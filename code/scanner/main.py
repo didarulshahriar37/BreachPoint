@@ -50,6 +50,7 @@ def _build_service_results(services: list[dict]) -> list[ServiceResult]:
                 if service.get("confidence") is not None
                 else None
             ),
+            cpe=service.get("cpe") or [],
         )
         for service in services
     ]
@@ -241,6 +242,14 @@ def run_nmap_assessment(
                 )
 
         # 5. Final status
+        # Drop hosts that were never reachable: state=unknown + no open services.
+        # This avoids cluttering results when --skip-host-discovery enumerates an
+        # entire CIDR and most addresses have nothing listening.
+        host_results = [
+            h for h in host_results
+            if h.state != "unknown" or h.services
+        ]
+
         if not errors:
             status = "completed"
         elif any(h.state != "error" for h in host_results):

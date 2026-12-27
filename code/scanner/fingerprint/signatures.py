@@ -29,6 +29,13 @@ TECHNOLOGY_SIGNATURES = {
         "meta": {"generator": rf"Joomla!? ?{VERSION}?"},
         "implies": ["PHP"],
     },
+    "Nextcloud": {
+        "category": "cms",
+        "meta": {"generator": r"Nextcloud"},
+        "html": [(r'data-contactsinteraction-enabled', 50)],
+        "headers": {"x-nextcloud-request-id": (None, 80)},
+        "implies": ["PHP"],
+    },
 
     # --- Web servers ---------------------------------------------------------
     "Apache HTTP Server": {
@@ -42,6 +49,21 @@ TECHNOLOGY_SIGNATURES = {
     "Microsoft IIS": {
         "category": "web-server",
         "headers": {"server": rf"Microsoft-IIS(?:/{VERSION})?"},
+    },
+    "Caddy": {
+        "category": "web-server",
+        "headers": {"server": rf"Caddy(?:/{VERSION})?"},
+    },
+    "Traefik": {
+        "category": "web-server",
+        "headers": {"x-powered-by": (r"Traefik", 60)},
+    },
+    "Apache Tomcat": {
+        "category": "web-server",
+        "headers": {"server": rf"Apache-Coyote(?:/{VERSION})?"},
+        "cookies": {"jsessionid": None},
+        "html": [(r"Apache Tomcat", 70)],
+        "implies": ["Java Application"],
     },
 
     # --- Server-side frameworks ---------------------------------------------
@@ -64,6 +86,32 @@ TECHNOLOGY_SIGNATURES = {
         },
         "cookies": {"asp.net_sessionid": None},
     },
+    "Django": {
+        "category": "web-framework",
+        "cookies": {"csrftoken": None, "sessionid": None},
+        "headers": {"x-frame-options": (r"^SAMEORIGIN$", 20)},
+        "html": [(r'csrfmiddlewaretoken', 60)],
+        "implies": ["Python"],
+    },
+    "Flask": {
+        "category": "web-framework",
+        "headers": {"server": rf"Werkzeug(?:/{VERSION})?"},
+        "cookies": {"session": None},
+        "implies": ["Python"],
+    },
+    "Ruby on Rails": {
+        "category": "web-framework",
+        # x-runtime is a float representing the response time in seconds (Rails-specific)
+        "headers": {"x-runtime": (r"^\d+\.\d+$", 70)},
+        "cookies": {"_session_id": None},
+        "implies": ["Ruby"],
+    },
+    "Spring Boot": {
+        "category": "web-framework",
+        "headers": {"x-application-context": (None, 70)},
+        "probes": [{"path": "/actuator/health", "json": "status"}],
+        "implies": ["Java Application"],
+    },
 
     # --- Front-end frameworks -------------------------------------------------
     "Angular": {
@@ -74,12 +122,34 @@ TECHNOLOGY_SIGNATURES = {
         ],
         "scripts": [rf"""["'`]ng-version["'`]\s*,\s*["'`]{VERSION}["'`]"""],
     },
+    "React": {
+        "category": "js-framework",
+        "html": [
+            (r'<div id="root"', 40),
+            (r'__REACT_DEVTOOLS_GLOBAL_HOOK__', 60),
+        ],
+        "scripts": [rf'react(?:\.development|\.production\.min)?\.js'],
+    },
+    "Vue.js": {
+        "category": "js-framework",
+        "html": [
+            (r'__vue_app__', 70),
+            (r'<div id="app"', 20),
+        ],
+        "scripts": [rf'vue(?:\.runtime)?(?:\.esm)?(?:\.min)?\.js'],
+    },
 
     # --- Languages / runtimes -------------------------------------------------
     "PHP": {
         "category": "language",
         "headers": {"x-powered-by": rf"PHP(?:/{VERSION})?"},
         "cookies": {"phpsessid": None},
+    },
+    "Python": {
+        "category": "language",
+    },
+    "Ruby": {
+        "category": "language",
     },
     "Java Application": {
         "category": "language",

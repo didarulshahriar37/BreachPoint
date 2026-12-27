@@ -1,5 +1,20 @@
 import xml.etree.ElementTree as ET
 
+
+def _extract_cpes(port_element) -> list[str]:
+    """Return CPE strings from a <port> element's <service> child (deduplicated)."""
+    seen = set()
+    cpes = []
+    service_element = port_element.find("service")
+    if service_element is not None:
+        for cpe_element in service_element.findall("cpe"):
+            text = (cpe_element.text or "").strip()
+            if text and text not in seen:
+                seen.add(text)
+                cpes.append(text)
+    return cpes
+
+
 def parse_nmap_xml(xml_data: str):
     root = ET.fromstring(xml_data)
 
@@ -23,10 +38,7 @@ def parse_nmap_xml(xml_data: str):
             else "unknown"
         )
 
-        hostname_element = host.find(
-            "./hostnames/hostname"
-        )
-
+        hostname_element = host.find("./hostnames/hostname")
         hostname = (
             hostname_element.get("name")
             if hostname_element is not None
@@ -74,14 +86,15 @@ def parse_nmap_xml(xml_data: str):
                     service_element.get("conf")
                     if service_element is not None
                     else None
-                )
+                ),
+                "cpe": _extract_cpes(port),
             })
 
         results.append({
             "ip": ip,
             "hostname": hostname,
             "state": state,
-            "services": services
+            "services": services,
         })
 
     return results
