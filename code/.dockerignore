@@ -1,0 +1,21 @@
+# Exclude local environments, caches, secrets, and unrelated apps from Docker build context
+.git/
+.venv/
+venv/
+.pytest_cache/
+**/__pycache__/
+**/*.pyc
+**/*.pyo
+
+# Secrets must be injected at runtime, never baked into images
+.env
+**/.env
+**/.env.*
+!**/.env.example
+
+# Frontend is built/run separately
+frontend/
+**/node_modules/
+
+# Local scan artifacts
+lab/evidence/
