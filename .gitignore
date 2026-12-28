@@ -1,9 +1,39 @@
-.venv
-__pycache__
-.pytest_cache
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Python virtual environments
+.venv/
+venv/
+code/.venv/
+
+# Python cache
+__pycache__/
+*.py[cod]
+*.pyo
+
+# Testing
+.pytest_cache/
+.coverage
+htmlcov/
+
+# IDE
+.vscode/
+.idea/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Documentation exclusions
 /docs/0*
 /docs/README.md
-.env
-!.env.example
-code/.venv
-tests
+
+# Node.js
+node_modules/
+
+# Build files
+dist/
+build/
