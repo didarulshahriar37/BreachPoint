@@ -33,6 +33,31 @@ services:
       - no-new-privileges:true
     restart: unless-stopped
 
+
+  # FastAPI backend API server
+  backend:
+    build:
+      context: ..
+      dockerfile: backend/Dockerfile
+    ports:
+      - "127.0.0.1:8000:8000"
+    working_dir: /app/backend
+    volumes:
+      - ../backend:/app/backend
+      - ../scanner:/app/scanner:ro
+    env_file:
+      - path: ../backend/.env
+        required: false
+      - path: ../.env
+        required: false
+    networks:
+      - breach-lab
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
 # Isolated network for the laboratory
 networks:
   breach-lab:
