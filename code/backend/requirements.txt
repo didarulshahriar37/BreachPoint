@@ -1,0 +1,13 @@
+# Backend API runtime dependencies.
+# Install from code/ with: pip install -r backend/requirements.txt
+
+-r ../requirements.txt
+
+fastapi>=0.115,<1.0
+uvicorn[standard]>=0.32,<1.0
+pydantic-settings>=2.6,<3.0
+pyjwt>=2.9,<3.0
+bcrypt>=4.2,<6.0
+python-multipart>=0.0.12,<1.0
+email-validator>=2.2,<3.0
+fpdf2>=2.8,<3.0
