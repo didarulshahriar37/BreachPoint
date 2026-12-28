@@ -3,6 +3,8 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import settings
 from app.routers.auth import router as auth_router
+from app.routers.scans import router as scans_router
+from app.routers.targets import router as targets_router
 
 app = FastAPI(
     title="BreachPoint API",
@@ -19,6 +21,8 @@ app.add_middleware(
 )
 
 app.include_router(auth_router)
+app.include_router(targets_router)
+app.include_router(scans_router)
 
 
 @app.get("/")

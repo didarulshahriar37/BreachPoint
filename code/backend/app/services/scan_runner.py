@@ -1,0 +1,129 @@
+from collections.abc import Callable
+from datetime import datetime, timezone
+import logging
+
+from sqlmodel import Session
+
+from app.core.config import settings as _settings  # noqa: F401 - ensures `code/` is on sys.path
+from app.database import engine
+from app.models.scan import Scan
+from app.models.scan_event import ScanEvent
+from app.models.target import Target
+from scanner.main import run_nmap_assessment
+
+logger = logging.getLogger(__name__)
+
+TERMINAL_SCAN_STATUSES = {"completed", "partial", "failed"}
+
+
+def _default_session_factory() -> Session:
+    return Session(engine)
+
+
+def record_scan_event(
+    session: Session,
+    scan_id: int,
+    event_type: str,
+    message: str,
+) -> ScanEvent:
+    event = ScanEvent(
+        scan_id=scan_id,
+        event_type=event_type,
+        message=message,
+    )
+    session.add(event)
+    session.commit()
+    session.refresh(event)
+    return event
+
+
+def run_scan_job(
+    scan_id: int,
+    ports: str | None = None,
+    skip_host_discovery: bool = False,
+    fingerprint: bool = True,
+    session_factory: Callable[[], Session] | None = None,
+) -> None:
+    """Execute a queued scan synchronously in a background worker thread."""
+    factory = session_factory or _default_session_factory
+    with factory() as session:
+        scan = session.get(Scan, scan_id)
+        if scan is None:
+            logger.warning("Scan %s not found; aborting background job", scan_id)
+            return
+
+        target = session.get(Target, scan.target_id)
+        if target is None:
+            scan.status = "failed"
+            scan.finished_at = datetime.now(timezone.utc)
+            scan.scan_result_json = {"errors": ["Target no longer exists"]}
+            session.add(scan)
+            session.commit()
+            record_scan_event(session, scan_id, "scan_failed", "Target no longer exists")
+            return
+
+        scan.status = "running"
+        scan.started_at = datetime.now(timezone.utc)
+        session.add(scan)
+        session.commit()
+        record_scan_event(
+            session,
+            scan_id,
+            "scan_started",
+            f"Starting assessment for {target.value}",
+        )
+
+        try:
+            record_scan_event(
+                session,
+                scan_id,
+                "discovery_running",
+                "Running target discovery and technology fingerprinting",
+            )
+            result = run_nmap_assessment(
+                target=target.value,
+                ports=ports,
+                skip_host_discovery=skip_host_discovery,
+                fingerprint=fingerprint,
+            )
+
+            final_status = result.get("status", "failed")
+            if final_status not in TERMINAL_SCAN_STATUSES:
+                final_status = "failed"
+
+            scan.scan_result_json = result
+            scan.status = final_status
+            scan.finished_at = datetime.now(timezone.utc)
+            session.add(scan)
+            session.commit()
+
+            if final_status == "failed":
+                errors = result.get("errors") or []
+                summary = "; ".join(errors) if errors else "Assessment failed"
+                record_scan_event(session, scan_id, "scan_failed", summary)
+            else:
+                hosts = result.get("hosts") or []
+                service_count = sum(len(host.get("services") or []) for host in hosts)
+                event_type = "scan_completed" if final_status == "completed" else "scan_partial"
+                record_scan_event(
+                    session,
+                    scan_id,
+                    event_type,
+                    f"Assessment {final_status}: {len(hosts)} host(s), {service_count} service(s) found",
+                )
+        except Exception as exc:
+            logger.exception("Unhandled error during scan %s", scan_id)
+            session.rollback()
+            scan = session.get(Scan, scan_id)
+            if scan is not None:
+                scan.status = "failed"
+                scan.finished_at = datetime.now(timezone.utc)
+                scan.scan_result_json = {"errors": [f"{type(exc).__name__}: {exc}"]}
+                session.add(scan)
+                session.commit()
+                record_scan_event(
+                    session,
+                    scan_id,
+                    "scan_failed",
+                    f"Internal scanner error: {type(exc).__name__}: {exc}",
+                )
