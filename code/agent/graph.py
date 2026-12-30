@@ -1,34 +1,3 @@
-"""LangGraph graph definition for the BreachPoint AI agent.
-
-Graph topology
---------------
-
-    load_context
-         │
-    research_cve
-         │
-    match_target ──(not affected)──────────────────────┐
-         │                                             │
-    discover_pocs ──(no pocs)──────────────────────────┤
-         │                                             │
-    analyze_poc ──(incompatible)───────────────────────┤
-         │                                             │
-    plan_verification                                  │
-         │                                             │
-    request_approval ──(rejected)──────────────────────┤
-         │ (approved)                                  │
-    execute_verification                               │
-         │                                             ▼
-         └───────────────────────────────► classify_finding
-                                                       │
-                                           generate_remediation
-                                                       │
-                                                      END
-
-Every node that hits an error skips directly to classify_finding via
-the error_occurred conditional (see _route_on_error).
-"""
-
 import logging
 
 from langgraph.graph import END, StateGraph
