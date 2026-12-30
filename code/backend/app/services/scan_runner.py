@@ -11,6 +11,25 @@ from app.models.scan_event import ScanEvent
 from app.models.target import Target
 from scanner.main import run_nmap_assessment
 
+# Agent import is deferred inside run_scan_job so the backend starts up
+# even if agent dependencies (langgraph, langchain-openai, ...) are not
+# installed — the scanner still works without them.
+_agent_available: bool | None = None  # None = not yet checked
+
+
+def _try_import_agent():
+    global _agent_available
+    if _agent_available is None:
+        try:
+            from agent.runner import run_agent_assessment  # noqa: F401
+            _agent_available = True
+        except ImportError:
+            _agent_available = False
+            logger.warning(
+                "agent package not importable (langgraph / langchain not installed). "
+                "CVE assessment will be skipped."
+            )
+
 logger = logging.getLogger(__name__)
 
 TERMINAL_SCAN_STATUSES = {"completed", "partial", "failed"}
@@ -111,6 +130,42 @@ def run_scan_job(
                     event_type,
                     f"Assessment {final_status}: {len(hosts)} host(s), {service_count} service(s) found",
                 )
+
+            # ----------------------------------------------------------
+            # Phase 2: AI agent (only when a CVE ID was provided and the
+            # scanner did not completely fail)
+            # ----------------------------------------------------------
+            _try_import_agent()
+            if scan.cve_id and final_status != "failed" and _agent_available:
+                from agent.runner import run_agent_assessment
+
+                record_scan_event(
+                    session,
+                    scan_id,
+                    "agent_queued",
+                    f"Starting AI assessment for {scan.cve_id}",
+                )
+                try:
+                    agent_state = run_agent_assessment(
+                        scan_id=scan_id,
+                        cve_id=scan.cve_id,
+                        scan_result=result,
+                    )
+                    finding_status = agent_state.get("finding_status", "inconclusive")
+                    record_scan_event(
+                        session,
+                        scan_id,
+                        "agent_completed",
+                        f"AI assessment finished — finding: {finding_status}",
+                    )
+                except Exception as agent_exc:
+                    logger.exception("Agent assessment failed for scan %s", scan_id)
+                    record_scan_event(
+                        session,
+                        scan_id,
+                        "agent_failed",
+                        f"AI assessment error: {type(agent_exc).__name__}: {agent_exc}",
+                    )
         except Exception as exc:
             logger.exception("Unhandled error during scan %s", scan_id)
             session.rollback()
