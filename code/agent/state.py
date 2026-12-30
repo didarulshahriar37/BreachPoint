@@ -1,20 +1,10 @@
-"""AgentState — the shared memory that flows through every node in the graph.
-
-Design rules:
-- Every field is Optional / has a default so nodes can be added incrementally
-  without breaking existing graphs.
-- Nodes only write the keys they own; LangGraph merges the rest automatically.
-- Use plain Python types (dict, list, str, bool) — no Pydantic models here so
-  LangGraph's MemorySaver can serialise the state to JSON without extra config.
-"""
-
 from typing import Any, Optional
 from typing_extensions import TypedDict
 
 
-# ---------------------------------------------------------------------------
+
 # Finding status values — the final verdict the agent produces
-# ---------------------------------------------------------------------------
+
 # "confirmed"             — PoC executed and confirmed vulnerability
 # "potentially_vulnerable"— conditions match but could not fully verify
 # "not_affected"          — target does not match the CVE's affected conditions

@@ -1,18 +1,3 @@
-"""LLM provider factory.
-
-Which provider is used is controlled by the BREACHPOINT_LLM_PROVIDER
-environment variable (default: openai).
-
-Supported values
-----------------
-openai   — OpenAI API (requires BREACHPOINT_OPENAI_API_KEY)
-gemini   — Google Gemini API (requires BREACHPOINT_GEMINI_API_KEY)
-ollama   — Local Ollama server (requires BREACHPOINT_OLLAMA_HOST)
-
-All providers return a LangChain BaseChatModel so the rest of the agent
-code is provider-agnostic.
-"""
-
 import logging
 import os
 from typing import TYPE_CHECKING
