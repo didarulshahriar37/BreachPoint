@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 
 
 class RegisterRequest(BaseModel):
@@ -20,12 +20,26 @@ class LoginRequest(BaseModel):
     password: str = Field(min_length=1)
 
 
+class GoogleAuthRequest(BaseModel):
+    id_token: str | None = Field(default=None, min_length=1)
+    credential: str | None = Field(default=None, min_length=1)
+
+    @model_validator(mode="after")
+    def require_token(self) -> "GoogleAuthRequest":
+        token = (self.id_token or self.credential or "").strip()
+        if not token:
+            raise ValueError("Either 'id_token' or 'credential' must be provided")
+        self.id_token = token
+        return self
+
+
 class UserRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
     email: str
     role: str
+    auth_provider: str = "local"
     created_at: datetime
 
 

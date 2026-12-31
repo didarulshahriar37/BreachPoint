@@ -13,7 +13,16 @@ class User(SQLModel, table=True):
         max_length=255
     )
 
-    password_hash: str
+    password_hash: str | None = Field(default=None)
+
+    google_sub: str | None = Field(
+        default=None,
+        unique=True,
+        index=True,
+        max_length=255
+    )
+
+    auth_provider: str = Field(default="local", max_length=32)
 
     role: str = Field(default="user")
 
