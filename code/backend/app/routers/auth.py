@@ -19,8 +19,8 @@ from app.schemas.auth import (
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 
-@router.post("/register", response_model=UserRead, status_code=status.HTTP_201_CREATED)
-def register(payload: RegisterRequest, session: Session = Depends(get_session)) -> User:
+@router.post("/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
+def register(payload: RegisterRequest, session: Session = Depends(get_session)) -> TokenResponse:
     email = payload.email.strip().lower()
     existing = session.exec(select(User).where(User.email == email)).first()
     if existing is not None:
@@ -44,7 +44,12 @@ def register(payload: RegisterRequest, session: Session = Depends(get_session)) 
             detail="Email is already registered",
         ) from None
     session.refresh(user)
-    return user
+
+    token = create_access_token(user_id=user.id, role=user.role)
+    return TokenResponse(
+        access_token=token,
+        user=UserRead.model_validate(user),
+    )
 
 
 @router.post("/login", response_model=TokenResponse)
