@@ -8,7 +8,7 @@ export default function DashboardShell({ children }) {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   return (
-    <div className="flex min-h-screen bg-[#060b19] text-slate-100">
+    <div className="flex min-h-screen bg-slate-50 text-slate-900 transition-colors dark:bg-[#060b19] dark:text-slate-100">
       <Sidebar
         mobileOpen={mobileOpen}
         onCloseMobile={() => setMobileOpen(false)}

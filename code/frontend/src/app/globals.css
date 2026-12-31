@@ -1,6 +1,18 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
+  --background: #f8fafc;
+  --foreground: #0f172a;
+  --surface: #ffffff;
+  --surface-elevated: #f1f5f9;
+  --border-subtle: #e2e8f0;
+  --accent-cyan: #0891b2;
+  --accent-electric: #0284c7;
+}
+
+.dark {
   --background: #060b19;
   --foreground: #f1f5f9;
   --surface: #0b1326;
