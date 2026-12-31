@@ -111,32 +111,37 @@ def run_scan_job(
                 final_status = "failed"
 
             scan.scan_result_json = result
-            scan.status = final_status
-            scan.finished_at = datetime.now(timezone.utc)
             session.add(scan)
             session.commit()
 
             if final_status == "failed":
                 errors = result.get("errors") or []
                 summary = "; ".join(errors) if errors else "Assessment failed"
-                record_scan_event(session, scan_id, "scan_failed", summary)
-            else:
-                hosts = result.get("hosts") or []
-                service_count = sum(len(host.get("services") or []) for host in hosts)
-                event_type = "scan_completed" if final_status == "completed" else "scan_partial"
-                record_scan_event(
-                    session,
-                    scan_id,
-                    event_type,
-                    f"Assessment {final_status}: {len(hosts)} host(s), {service_count} service(s) found",
+                scan.status = "failed"
+                scan.finished_at = datetime.now(timezone.utc)
+                session.add(scan)
+                session.add(
+                    ScanEvent(scan_id=scan_id, event_type="scan_failed", message=summary)
                 )
+                session.commit()
+                return
+
+            hosts = result.get("hosts") or []
+            service_count = sum(len(host.get("services") or []) for host in hosts)
+            record_scan_event(
+                session,
+                scan_id,
+                "discovery_completed",
+                f"Discovery {final_status}: {len(hosts)} host(s), {service_count} service(s) found",
+            )
 
             # ----------------------------------------------------------
-            # Phase 2: AI agent (only when a CVE ID was provided and the
-            # scanner did not completely fail)
+            # Phase 2: AI agent (only when a CVE ID was provided).
+            # Keep scan.status = "running" until Phase 2 finishes so live
+            # SSE streams stay open for agent_* events.
             # ----------------------------------------------------------
             _try_import_agent()
-            if scan.cve_id and final_status != "failed" and _agent_available:
+            if scan.cve_id and _agent_available:
                 from agent.runner import run_agent_assessment
 
                 record_scan_event(
@@ -166,6 +171,24 @@ def run_scan_job(
                         "agent_failed",
                         f"AI assessment error: {type(agent_exc).__name__}: {agent_exc}",
                     )
+
+            # Atomically record the final event and terminal scan status so SSE
+            # clients never observe a terminal status before the final event exists.
+            event_type = "scan_completed" if final_status == "completed" else "scan_partial"
+            scan.status = final_status
+            scan.finished_at = datetime.now(timezone.utc)
+            session.add(scan)
+            session.add(
+                ScanEvent(
+                    scan_id=scan_id,
+                    event_type=event_type,
+                    message=(
+                        f"Assessment {final_status}: "
+                        f"{len(hosts)} host(s), {service_count} service(s) found"
+                    ),
+                )
+            )
+            session.commit()
         except Exception as exc:
             logger.exception("Unhandled error during scan %s", scan_id)
             session.rollback()
