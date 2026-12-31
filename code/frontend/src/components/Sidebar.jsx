@@ -23,7 +23,7 @@ const ROUTE_ICONS = {
   "/settings": Settings,
 };
 
-export default function Sidebar({ mobileOpen, onCloseMobile }) {
+export default function Sidebar({ mobileOpen, onCloseMobile, onLogout }) {
   const pathname = usePathname();
 
   return (
@@ -86,6 +86,7 @@ export default function Sidebar({ mobileOpen, onCloseMobile }) {
         <div className="border-t border-slate-200 p-3 dark:border-slate-800/80">
           <button
             type="button"
+            onClick={onLogout}
             className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-red-600 transition-colors hover:bg-red-50 hover:text-red-700 dark:text-red-400 dark:hover:bg-red-500/10 dark:hover:text-red-300"
           >
             <LogOut className="h-4 w-4 text-red-600 dark:text-red-400" strokeWidth={1.8} />

@@ -1,11 +1,11 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { Menu, X } from "lucide-react";
+import { Menu, User, X } from "lucide-react";
 import ThemeToggle from "@/components/ThemeToggle";
 import { getRouteTitle } from "@/lib/navigation";
 
-export default function Topbar({ mobileOpen, onToggleMobile }) {
+export default function Topbar({ mobileOpen, onToggleMobile, userEmail }) {
   const pathname = usePathname();
   const title = getRouteTitle(pathname);
 
@@ -31,6 +31,12 @@ export default function Topbar({ mobileOpen, onToggleMobile }) {
       </div>
 
       <div className="flex items-center gap-3">
+        {userEmail && (
+          <div className="hidden items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 sm:flex dark:border-slate-800 dark:bg-slate-900/70 dark:text-slate-300">
+            <User className="h-3.5 w-3.5 text-cyan-600 dark:text-cyan-400" strokeWidth={1.8} />
+            <span className="max-w-[220px] truncate">{userEmail}</span>
+          </div>
+        )}
         <ThemeToggle />
       </div>
     </header>

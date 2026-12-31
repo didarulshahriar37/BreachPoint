@@ -1,8 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Eye, EyeOff, Lock, Mail } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { toast } from "react-toastify";
+import { ArrowRight, Eye, EyeOff, Loader2, Lock, Mail } from "lucide-react";
+import { useAuth } from "@/context/AuthContext";
+import { API_BASE_URL } from "@/lib/api";
 
 function GoogleIcon() {
   return (
@@ -29,37 +33,75 @@ function GoogleIcon() {
 
 export default function AuthForm({ mode = "login" }) {
   const isRegister = mode === "register";
+  const router = useRouter();
+  const { login, register, isAuthenticated, loading } = useAuth();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
-  const handleSubmit = (event) => {
+  useEffect(() => {
+    if (!loading && isAuthenticated) {
+      router.replace("/");
+    }
+  }, [loading, isAuthenticated, router]);
+
+  const handleSubmit = async (event) => {
     event.preventDefault();
     setError("");
 
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail) {
+      const msg = "Please enter your email address.";
+      setError(msg);
+      toast.error(msg);
+      return;
+    }
+
     if (isRegister) {
       if (password.length < 8) {
-        setError("Password must be at least 8 characters long.");
+        const msg = "Password must be at least 8 characters long.";
+        setError(msg);
+        toast.error(msg);
         return;
       }
       if (password !== confirmPassword) {
-        setError("Passwords do not match.");
+        const msg = "Passwords do not match.";
+        setError(msg);
+        toast.error(msg);
         return;
       }
     }
-    // Backend integration will be wired here next.
+
+    setSubmitting(true);
+    try {
+      if (isRegister) {
+        await register(trimmedEmail, password);
+        toast.success("Account created successfully! Redirecting to dashboard...");
+      } else {
+        await login(trimmedEmail, password);
+        toast.success("Signed in successfully!");
+      }
+      router.replace("/");
+    } catch (err) {
+      const msg = err?.message || (isRegister ? "Registration failed." : "Login failed.");
+      setError(msg);
+      toast.error(msg);
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const handleGoogleClick = () => {
-    // Google OAuth redirect (/auth/google/login) will be wired here next.
+    window.location.href = `${API_BASE_URL}/auth/google/login`;
   };
 
   const inputClasses =
-    "w-full rounded-lg border border-slate-300 bg-white py-2.5 pl-10 pr-10 text-sm text-slate-900 placeholder:text-slate-400 outline-none transition-colors focus:border-cyan-600 focus:ring-2 focus:ring-cyan-600/20 dark:border-slate-700/80 dark:bg-[#060b19] dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-cyan-400 dark:focus:ring-cyan-400/20";
+    "w-full rounded-lg border border-slate-300 bg-white py-2.5 pl-10 pr-10 text-sm text-slate-900 placeholder:text-slate-400 outline-none transition-colors focus:border-cyan-600 focus:ring-2 focus:ring-cyan-600/20 disabled:opacity-60 dark:border-slate-700/80 dark:bg-[#060b19] dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-cyan-400 dark:focus:ring-cyan-400/20";
 
   return (
     <div>
@@ -101,6 +143,7 @@ export default function AuthForm({ mode = "login" }) {
               name="email"
               type="email"
               required
+              disabled={submitting}
               autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -127,6 +170,7 @@ export default function AuthForm({ mode = "login" }) {
               name="password"
               type={showPassword ? "text" : "password"}
               required
+              disabled={submitting}
               minLength={isRegister ? 8 : 1}
               maxLength={72}
               autoComplete={isRegister ? "new-password" : "current-password"}
@@ -168,6 +212,7 @@ export default function AuthForm({ mode = "login" }) {
                 name="confirmPassword"
                 type={showConfirmPassword ? "text" : "password"}
                 required
+                disabled={submitting}
                 minLength={8}
                 maxLength={72}
                 autoComplete="new-password"
@@ -196,10 +241,20 @@ export default function AuthForm({ mode = "login" }) {
 
         <button
           type="submit"
-          className="flex w-full items-center justify-center gap-2 rounded-lg bg-cyan-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-cyan-700 focus:outline-none focus:ring-2 focus:ring-cyan-500/40 dark:bg-cyan-500 dark:text-slate-950 dark:hover:bg-cyan-400"
+          disabled={submitting}
+          className="flex w-full items-center justify-center gap-2 rounded-lg bg-cyan-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-cyan-700 focus:outline-none focus:ring-2 focus:ring-cyan-500/40 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-cyan-500 dark:text-slate-950 dark:hover:bg-cyan-400"
         >
-          <span>{isRegister ? "Create Account" : "Sign In"}</span>
-          <ArrowRight className="h-4 w-4" strokeWidth={2} />
+          {submitting ? (
+            <>
+              <Loader2 className="h-4 w-4 animate-spin" />
+              <span>{isRegister ? "Creating Account..." : "Signing In..."}</span>
+            </>
+          ) : (
+            <>
+              <span>{isRegister ? "Create Account" : "Sign In"}</span>
+              <ArrowRight className="h-4 w-4" strokeWidth={2} />
+            </>
+          )}
         </button>
       </form>
 
@@ -213,8 +268,9 @@ export default function AuthForm({ mode = "login" }) {
 
       <button
         type="button"
+        disabled={submitting}
         onClick={handleGoogleClick}
-        className="flex w-full items-center justify-center gap-2.5 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700/80 dark:bg-[#060b19] dark:text-slate-200 dark:hover:border-slate-600 dark:hover:bg-slate-900/70"
+        className="flex w-full items-center justify-center gap-2.5 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700/80 dark:bg-[#060b19] dark:text-slate-200 dark:hover:border-slate-600 dark:hover:bg-slate-900/70"
       >
         <GoogleIcon />
         <span>Continue with Google</span>
